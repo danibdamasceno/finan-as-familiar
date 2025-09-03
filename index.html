@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Finanças Familiares</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f4f6f9; color: #333; }
+    h1, h2 { text-align: center; }
+    .container { max-width: 1000px; margin: auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+    .flex { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, select, button { padding: 8px; margin: 5px 0; border-radius: 4px; border: 1px solid #ccc; }
+    button { background: #4CAF50; color: white; cursor: pointer; }
+    button:hover { background: #45a049; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { padding: 10px; border: 1px solid #ddd; text-align: center; }
+    th { background: #f2f2f2; }
+    .income { color: green; }
+    .expense { color: red; }
+    canvas { margin-top: 20px; max-width: 100%; }
+    .summary { display: flex; justify-content: space-around; margin: 20px 0; font-size: 1.2em; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📊 Sistema de Finanças Familiares</h1>
+
+    <div class="flex">
+      <input type="date" id="date">
+      <input type="text" id="description" placeholder="Descrição">
+      <input type="number" id="amount" placeholder="Valor">
+      <select id="type">
+        <option value="income">Receita</option>
+        <option value="expense">Despesa</option>
+      </select>
+      <input type="text" id="category" placeholder="Categoria">
+      <button onclick="addTransaction()">Adicionar</button>
+    </div>
+
+    <h2>Lançamentos</h2>
+    <table id="transactionsTable">
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Descrição</th>
+          <th>Categoria</th>
+          <th>Tipo</th>
+          <th>Valor</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="summary">
+      <div>Receitas: <span id="totalIncome" class="income">R$ 0,00</span></div>
+      <div>Despesas: <span id="totalExpense" class="expense">R$ 0,00</span></div>
+      <div>Saldo: <span id="balance">R$ 0,00</span></div>
+    </div>
+
+    <h2>Gráfico de Despesas por Categoria</h2>
+    <canvas id="expenseChart"></canvas>
+  </div>
+
+  <script>
+    let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+
+    function saveTransactions() {
+      localStorage.setItem("transactions", JSON.stringify(transactions));
+    }
+
+    function addTransaction() {
+      const date = document.getElementById("date").value;
+      const description = document.getElementById("description").value;
+      const amount = parseFloat(document.getElementById("amount").value);
+      const type = document.getElementById("type").value;
+      const category = document.getElementById("category").value;
+
+      if (!date || !description || !amount || !category) {
+        alert("Preencha todos os campos!");
+        return;
+      }
+
+      const transaction = { date, description, amount, type, category };
+      transactions.push(transaction);
+      saveTransactions();
+      renderTransactions();
+      clearForm();
+    }
+
+    function clearForm() {
+      document.getElementById("date").value = "";
+      document.getElementById("description").value = "";
+      document.getElementById("amount").value = "";
+      document.getElementById("category").value = "";
+    }
+
+    function deleteTransaction(index) {
+      transactions.splice(index, 1);
+      saveTransactions();
+      renderTransactions();
+    }
+
+    function renderTransactions() {
+      const tbody = document.querySelector("#transactionsTable tbody");
+      tbody.innerHTML = "";
+      let totalIncome = 0, totalExpense = 0;
+
+      transactions.forEach((t, index) => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${t.date}</td>
+          <td>${t.description}</td>
+          <td>${t.category}</td>
+          <td class="${t.type}">${t.type === "income" ? "Receita" : "Despesa"}</td>
+          <td class="${t.type}">R$ ${t.amount.toFixed(2)}</td>
+          <td><button onclick="deleteTransaction(${index})">Excluir</button></td>
+        `;
+        tbody.appendChild(row);
+
+        if (t.type === "income") totalIncome += t.amount;
+        else totalExpense += t.amount;
+      });
+
+      document.getElementById("totalIncome").innerText = `R$ ${totalIncome.toFixed(2)}`;
+      document.getElementById("totalExpense").innerText = `R$ ${totalExpense.toFixed(2)}`;
+      document.getElementById("balance").innerText = `R$ ${(totalIncome - totalExpense).toFixed(2)}`;
+
+      renderChart();
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById("expenseChart").getContext("2d");
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+      const categories = {};
+      transactions.filter(t => t.type === "expense").forEach(t => {
+        categories[t.category] = (categories[t.category] || 0) + t.amount;
+      });
+
+      const total = Object.values(categories).reduce((a, b) => a + b, 0);
+      let startAngle = 0;
+      const colors = ["#FF6384","#36A2EB","#FFCE56","#4BC0C0","#9966FF","#FF9F40"];
+
+      Object.keys(categories).forEach((cat, i) => {
+        const sliceAngle = (categories[cat] / total) * 2 * Math.PI;
+        ctx.beginPath();
+        ctx.moveTo(150, 150);
+        ctx.arc(150, 150, 150, startAngle, startAngle + sliceAngle);
+        ctx.closePath();
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.fill();
+        startAngle += sliceAngle;
+      });
+    }
+
+    renderTransactions();
+  </script>
+</body>
+</html>
